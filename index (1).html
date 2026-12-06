@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>MattDay</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="theme-color" content="#060b14">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<style>
+:root{--bg:#060b14;--p:#0d1624;--l:rgba(0,229,255,.18);--a:#00e5ff;--w:#ffb300;--t:#e6f1ff;--m:#7d90a8;color-scheme:dark}
+*{box-sizing:border-box;margin:0}
+body{background:radial-gradient(circle at 85% -10%,#0b2a3d,var(--bg) 55%) fixed;color:var(--t);font:15px/1.4 system-ui,sans-serif;min-height:100vh;padding-top:env(safe-area-inset-top)}
+main{max-width:860px;margin:auto;padding:14px 14px calc(84px + env(safe-area-inset-bottom))}
+header{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+h1{font-size:20px;letter-spacing:.3em;font-weight:600}h1 b{color:var(--a)}
+h3{font-size:13px;font-weight:600;color:var(--m);margin:16px 0 6px;letter-spacing:.04em}
+#chip{color:var(--w);font-size:12px;margin-left:auto}#net{font-size:11px;color:var(--m)}
+small,.m{color:var(--m)}.a{color:var(--a)}.w{color:var(--w)}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:#08111d;border-top:1px solid var(--l);padding-bottom:env(safe-area-inset-bottom);z-index:5}
+nav button{flex:1;background:none;border:0;color:var(--m);padding:9px 0;font-size:11px}
+nav button b{display:block;font-size:19px;font-weight:400}nav button.on{color:var(--a)}
+.card{background:var(--p);border:1px solid var(--l);border-radius:12px;padding:12px;margin-bottom:10px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px}
+.grid .card{margin:0}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+input{background:#0a1220;border:1px solid var(--l);color:var(--t);border-radius:8px;padding:9px;font:inherit;flex:1;min-width:90px}
+input:focus,button:focus-visible{outline:2px solid var(--a);outline-offset:1px}
+.btn{background:var(--a);color:#001018;border:0;border-radius:8px;padding:9px 14px;font:inherit;font-weight:600;cursor:pointer}
+.btn.stop{background:#ff5470}
+.dn{display:flex;gap:6px;margin-bottom:8px}.dn button{background:var(--p);border:1px solid var(--l);color:var(--t);border-radius:8px;padding:8px 14px;font:inherit}.dn button:nth-child(2){flex:1}
+.it{display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid #15233a}.it span{flex:1}
+.ck{width:28px;height:28px;border-radius:50%;border:2px solid var(--l);background:none;color:transparent;cursor:pointer;flex:none}.ck.on{background:var(--a);color:#001018;border-color:var(--a)}
+.d2{text-decoration:line-through;color:var(--m)}
+.x{background:none;border:0;color:var(--m);font-size:16px;padding:4px 8px;cursor:pointer}
+.ring{display:flex;align-items:center;gap:12px}.ring svg{width:72px;flex:none}.ring circle{fill:none;stroke-width:7}
+.ring .bg{stroke:#1a2740}.ring .fg{stroke:var(--a);stroke-linecap:round}
+.ring b{font-size:24px;display:block}.ring em{display:block;font-style:normal;font-size:12px;color:var(--m)}
+.bars{display:flex;gap:8px;justify-content:space-around}.col{text-align:center}
+.pair{height:100px;display:flex;align-items:flex-end;gap:3px}.pair i{width:11px;background:var(--a);border-radius:3px 3px 0 0;min-height:2px}.pair i.t{background:var(--w)}
+.heat{display:grid;grid-auto-flow:column;grid-template-rows:repeat(7,1fr);gap:3px}.heat i{aspect-ratio:1;background:var(--a);border-radius:2px;min-width:8px}
+.tb{position:relative;display:flex;justify-content:space-between;padding:6px 8px;margin:3px 0;overflow:hidden;border-radius:6px}
+.tb u{position:absolute;left:0;top:0;bottom:0;background:rgba(0,229,255,.15);z-index:0}.tb span,.tb b{position:relative;z-index:1}
+.run{text-align:center}.clock{font-size:46px;font-variant-numeric:tabular-nums;color:var(--a);margin:6px 0 12px}
+.tl{position:relative;height:1056px;margin-top:8px}
+.hr{position:absolute;left:0;right:0;border-top:1px solid #15233a}.hr span{font-size:10px;color:var(--m);position:absolute;top:2px}
+.blk{position:absolute;left:46px;right:16px;background:rgba(0,229,255,.16);border:1px solid var(--a);border-left-width:4px;border-radius:6px;padding:2px 8px;overflow:hidden;font-size:13px;cursor:pointer}
+.act{position:absolute;right:0;width:10px;background:var(--w);border-radius:3px}
+.now{position:absolute;left:40px;right:0;border-top:2px solid #ff5470}
+.foot{margin-top:14px}
+@media(min-width:820px){body{padding-left:90px}nav{top:0;bottom:auto;right:auto;width:90px;flex-direction:column;border-top:0;border-right:1px solid var(--l);padding-top:24px}nav button{flex:none;padding:16px 0}}
+@media(prefers-reduced-motion:no-preference){.fg{transition:stroke-dasharray .5s}}
+</style></head><body>
+<nav>
+<button data-a="tab" data-t="dash"><b>◈</b>Dashboard</button>
+<button data-a="tab" data-t="today"><b>✓</b>Today</button>
+<button data-a="tab" data-t="plan"><b>▤</b>Planner</button>
+<button data-a="tab" data-t="timer"><b>◷</b>Timer</button>
+</nav>
+<main><header><h1>MATT<b>DAY</b></h1><span id="chip"></span><span id="net"></span></header><section id="view"></section></main>
+<script>
+const $=s=>document.querySelector(s),uid=()=>Math.random().toString(36).slice(2,9),KEY='mattday.v1';
+let S;try{S=JSON.parse(localStorage.getItem(KEY))}catch{}
+S=S||{habits:[],checks:{},tasks:[],blocks:[],entries:[],timer:null};
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}};
+const pad=n=>String(n).padStart(2,'0'),ymd=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`,today=()=>ymd(new Date());
+const shift=(s,n)=>{const d=new Date(s+'T12:00');d.setDate(d.getDate()+n);return ymd(d)};
+const hm=m=>`${pad(Math.floor(m/60))}:${pad(m%60)}`,tm=h=>{const[a,b]=h.split(':');return+a*60+ +b};
+const dur=s=>{const h=Math.floor(s/3600),m=Math.floor(s%3600/60);return h?`${h}h ${pad(m)}m`:`${m}m`};
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const dow=d=>new Date(d+'T12:00').toLocaleDateString(undefined,{weekday:'short'});
+let cur=today(),tab='dash',dp;
+const act=d=>S.habits.filter(h=>h.created<=d);
+const hp=d=>{const a=act(d);if(!a.length)return null;const c=S.checks[d]||[];return a.filter(h=>c.includes(h.id)).length/a.length};
+const streak=h=>{let d=today(),n=0;if(!(S.checks[d]||[]).includes(h.id))d=shift(d,-1);while(d>=h.created&&(S.checks[d]||[]).includes(h.id)){n++;d=shift(d,-1)}return n};
+const secsOn=d=>S.entries.filter(e=>e.date===d).reduce((a,e)=>a+(e.e-e.s)/1000,0)+(S.timer&&d===today()?(Date.now()-S.timer.s)/1000:0);
+const nav=()=>`<div class="dn"><button data-a="prev" aria-label="Previous day">‹</button><button data-a="now">${cur===today()?'Today, ':''}${new Date(cur+'T12:00').toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'short'})}</button><button data-a="next" aria-label="Next day">›</button></div>`;
+const ring=(p,l,s)=>{const r=34,c=2*Math.PI*r;return`<div class="card ring"><svg viewBox="0 0 80 80"><circle cx="40" cy="40" r="${r}" class="bg"/><circle cx="40" cy="40" r="${r}" class="fg" stroke-dasharray="${c*p} ${c}" transform="rotate(-90 40 40)"/></svg><div><b>${Math.round(p*100)}%</b>${l}<em>${s}</em></div></div>`};
+
+function vDash(){
+ const t=today(),a=act(t),c=S.checks[t]||[],hd=a.filter(h=>c.includes(h.id)).length,tk=S.tasks.filter(x=>x.date===t),td=tk.filter(x=>x.done).length;
+ const pl=S.blocks.filter(b=>b.date===t).reduce((s,b)=>s+b.e-b.s,0)*60,tr=secsOn(t),days=[...Array(7)].map((_,i)=>shift(t,i-6));
+ const bars=days.map(d=>`<div class="col"><div class="pair"><i style="height:${(hp(d)||0)*100}%"></i><i class="t" style="height:${Math.min(secsOn(d)/28800,1)*100}%"></i></div><small>${dow(d).slice(0,2)}</small></div>`).join('');
+ const heat=[...Array(84)].map((_,i)=>{const d=shift(t,i-83),p=hp(d);return`<i title="${d}" style="opacity:${p==null?.08:.15+p*.85}"></i>`}).join('');
+ const wk={};S.entries.filter(e=>e.date>=days[0]).forEach(e=>wk[e.label]=(wk[e.label]||0)+(e.e-e.s)/1000);
+ const top=Object.entries(wk).sort((x,y)=>y[1]-x[1]).slice(0,5),mx=top[0]?top[0][1]:1;
+ return`<div class="grid">${ring(a.length?hd/a.length:0,'Habits',`${hd} of ${a.length} done`)}${ring(tk.length?td/tk.length:0,'Tasks',`${td} of ${tk.length} done`)}${ring(pl?Math.min(tr/pl,1):0,'Time',`${dur(tr)} tracked, ${dur(pl)} planned`)}</div>
+<h3>Last 7 days <span class="a">■</span> habits <span class="w">■</span> time (8h = full)</h3><div class="card bars">${bars}</div>
+<h3>Last 12 weeks of habits</h3><div class="card"><div class="heat">${heat}</div></div>
+<h3>Streaks</h3><div class="card">${S.habits.map(h=>`<div class="it"><span>${esc(h.n)}</span><b class="a">🔥 ${streak(h)}</b></div>`).join('')||'<small>Add habits in the Today tab.</small>'}</div>
+<h3>Time this week</h3><div class="card">${top.map(([l,s])=>`<div class="tb"><u style="width:${s/mx*100}%"></u><span>${esc(l)}</span><b>${dur(s)}</b></div>`).join('')||'<small>Start the timer to see where your time goes.</small>'}</div>
+<div class="row foot"><button class="btn" data-a="export">Export data</button><label class="btn">Import data<input type="file" id="imp" accept=".json" hidden></label>${dp?'<button class="btn" data-a="install">Install app</button>':''}</div>`}
+
+function vToday(){
+ const a=act(cur),c=S.checks[cur]||[],tk=S.tasks.filter(x=>x.date===cur);
+ return nav()+`<h3>Habits</h3><div class="card">${a.map(h=>`<div class="it"><button class="ck ${c.includes(h.id)?'on':''}" data-a="hab" data-id="${h.id}" aria-label="Toggle ${esc(h.n)}">✓</button><span>${esc(h.n)}</span><small>🔥 ${streak(h)}</small><button class="x" data-a="delhab" data-id="${h.id}" aria-label="Delete habit">✕</button></div>`).join('')||'<small>No habits yet. Add your first one below.</small>'}
+<form data-f="hab" class="row" style="margin-top:8px"><input name="n" placeholder="New habit" required><button class="btn">Add habit</button></form></div>
+<h3>Tasks for this day only</h3><div class="card">${tk.map(x=>`<div class="it"><button class="ck ${x.done?'on':''}" data-a="tdone" data-id="${x.id}" aria-label="Toggle task">✓</button><span class="${x.done?'d2':''}">${esc(x.text)}</span><button class="x" data-a="carry" data-id="${x.id}" title="Move to next day" aria-label="Move to next day">→</button><button class="x" data-a="deltask" data-id="${x.id}" aria-label="Delete task">✕</button></div>`).join('')||'<small>Nothing planned for this day.</small>'}
+<form data-f="task" class="row" style="margin-top:8px"><input name="n" placeholder="New task" required><button class="btn">Add task</button></form></div>`}
+
+function vPlan(){
+ const H=44,bl=S.blocks.filter(b=>b.date===cur).sort((a,b)=>a.s-b.s),en=S.entries.filter(x=>x.date===cur),n=new Date();
+ const hrs=[...Array(24)].map((_,h)=>`<div class="hr" style="top:${h*H}px"><span>${pad(h)}:00</span></div>`).join('');
+ const B=bl.map(b=>`<div class="blk" data-a="delblock" data-id="${b.id}" style="top:${b.s/60*H}px;height:${Math.max((b.e-b.s)/60*H,20)}px"><b>${esc(b.t)}</b> <small>${hm(b.s)}–${hm(b.e)}</small></div>`).join('');
+ const E=en.map(x=>{const s=new Date(x.s);return`<div class="act" title="${esc(x.label)}" style="top:${(s.getHours()*60+s.getMinutes())/60*H}px;height:${Math.max((x.e-x.s)/3600000*H,3)}px"></div>`}).join('');
+ const now=cur===today()?`<div class="now" style="top:${(n.getHours()*60+n.getMinutes())/60*H}px"></div>`:'';
+ return nav()+`<form data-f="block" class="card row"><input type="time" name="s" value="09:00" required><input type="time" name="e" value="10:00" required><input name="n" placeholder="Block title" required><button class="btn">Add block</button></form>
+<small>Tap a block to delete it. The amber strip shows time you actually tracked.</small><div class="tl">${hrs}${B}${E}${now}</div>`}
+
+function vTimer(){
+ const en=S.entries.filter(x=>x.date===cur).sort((a,b)=>b.s-a.s),tot={};en.forEach(x=>tot[x.label]=(tot[x.label]||0)+(x.e-x.s)/1000);
+ const labels=[...new Set([...S.entries.map(x=>x.label),...S.tasks.filter(t=>t.date===today()).map(t=>t.text)])];
+ return nav()+(S.timer?`<div class="card run"><small>${esc(S.timer.label)}</small><div class="clock" id="clock">00:00:00</div><button class="btn stop" data-a="stop">Stop timer</button></div>`
+ :`<form data-f="timer" class="card row"><input name="n" list="lb" placeholder="What are you working on?" required><datalist id="lb">${labels.map(l=>`<option value="${esc(l)}">`).join('')}</datalist><button class="btn">Start timer</button></form>`)
+ +`<h3>Tracked on this day: ${dur(secsOn(cur))}</h3><div class="card">${Object.entries(tot).map(([l,s])=>`<div class="it"><span>${esc(l)}</span><b class="a">${dur(s)}</b></div>`).join('')||'<small>No time tracked yet.</small>'}</div>
+<h3>Sessions</h3><div class="card">${en.map(x=>{const s=new Date(x.s),e=new Date(x.e);return`<div class="it"><span>${esc(x.label)} <small>${pad(s.getHours())}:${pad(s.getMinutes())}–${pad(e.getHours())}:${pad(e.getMinutes())}</small></span><b>${dur((x.e-x.s)/1000)}</b><button class="x" data-a="delentry" data-id="${x.id}" aria-label="Delete session">✕</button></div>`}).join('')||'<small>Sessions appear here when you stop the timer.</small>'}</div>`}
+
+function tick(){const t=S.timer?Math.floor((Date.now()-S.timer.s)/1000):0,f=`${pad(Math.floor(t/3600))}:${pad(Math.floor(t%3600/60))}:${pad(t%60)}`,c=$('#clock');if(c)c.textContent=f;$('#chip').textContent=S.timer?`● ${S.timer.label} ${f}`:''}
+const net=()=>$('#net').textContent=navigator.onLine?'online':'offline mode';
+function render(){document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.t===tab));$('#view').innerHTML={dash:vDash,today:vToday,plan:vPlan,timer:vTimer}[tab]();tick();net()}
+
+const ACT={
+ tab:b=>{tab=b.dataset.t},prev:()=>{cur=shift(cur,-1)},next:()=>{cur=shift(cur,1)},now:()=>{cur=today()},
+ hab:b=>{const c=S.checks[cur]=S.checks[cur]||[],i=c.indexOf(b.dataset.id);i<0?c.push(b.dataset.id):c.splice(i,1)},
+ delhab:b=>{if(confirm('Delete this habit and its history?')){S.habits=S.habits.filter(h=>h.id!==b.dataset.id)}},
+ tdone:b=>{const t=S.tasks.find(x=>x.id===b.dataset.id);t.done=!t.done},
+ deltask:b=>{S.tasks=S.tasks.filter(x=>x.id!==b.dataset.id)},
+ carry:b=>{S.tasks.find(x=>x.id===b.dataset.id).date=shift(cur,1)},
+ delblock:b=>{if(confirm('Delete this block?'))S.blocks=S.blocks.filter(x=>x.id!==b.dataset.id)},
+ delentry:b=>{S.entries=S.entries.filter(x=>x.id!==b.dataset.id)},
+ stop:()=>{const t=S.timer;S.entries.push({id:uid(),date:ymd(new Date(t.s)),label:t.label,s:t.s,e:Date.now()});S.timer=null},
+ export:()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'}));a.download=`mattday-${today()}.json`;a.click()},
+ install:()=>{dp&&dp.prompt()}
+};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b||!ACT[b.dataset.a])return;ACT[b.dataset.a](b);save();render()});
+document.addEventListener('submit',e=>{e.preventDefault();const f=e.target,d=new FormData(f),k=f.dataset.f,n=(d.get('n')||'').trim();
+ if(k==='hab')S.habits.push({id:uid(),n,created:today()});
+ if(k==='task')S.tasks.push({id:uid(),date:cur,text:n,done:false});
+ if(k==='block'){const s=tm(d.get('s')),en=tm(d.get('e'));if(en<=s)return alert('The end time must be after the start time.');S.blocks.push({id:uid(),date:cur,s,e:en,t:n})}
+ if(k==='timer')S.timer={label:n,s:Date.now()};
+ save();render()});
+document.addEventListener('change',e=>{if(e.target.id!=='imp')return;const f=e.target.files[0];if(!f)return;
+ f.text().then(t=>{const j=JSON.parse(t);if(!j.habits||!j.entries)throw 0;S=j;save();render()}).catch(()=>alert('This file is not a valid MattDay export.'))});
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();dp=e;render()});
+addEventListener('online',net);addEventListener('offline',net);
+setInterval(tick,1000);
+if('serviceWorker'in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+tab='dash';render();
+</script></body></html>

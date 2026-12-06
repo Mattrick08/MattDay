@@ -3,6 +3,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>MattDay</title>
 <link rel="manifest" href="manifest.webmanifest">
+<script src="config.js"></script>
 <link rel="icon" href="icon.svg">
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="theme-color" content="#060b14">
@@ -48,6 +49,8 @@ input:focus,button:focus-visible{outline:2px solid var(--a);outline-offset:1px}
 .act{position:absolute;right:0;width:10px;background:var(--w);border-radius:3px}
 .now{position:absolute;left:40px;right:0;border-top:2px solid #ff5470}
 .foot{margin-top:14px}
+.btn.alt{background:#1a2740;color:var(--t);padding:9px 12px}.pb{height:8px;background:#1a2740;border-radius:4px;margin:0 0 14px;overflow:hidden}.pb i{display:block;height:100%;background:var(--a)}
+.dn.seg button{flex:1}.dn button.on{border-color:var(--a);color:var(--a)}
 @media(min-width:820px){body{padding-left:90px}nav{top:0;bottom:auto;right:auto;width:90px;flex-direction:column;border-top:0;border-right:1px solid var(--l);padding-top:24px}nav button{flex:none;padding:16px 0}}
 @media(prefers-reduced-motion:no-preference){.fg{transition:stroke-dasharray .5s}}
 </style></head><body>
@@ -61,39 +64,43 @@ input:focus,button:focus-visible{outline:2px solid var(--a);outline-offset:1px}
 <script>
 const $=s=>document.querySelector(s),uid=()=>Math.random().toString(36).slice(2,9),KEY='mattday.v1';
 let S;try{S=JSON.parse(localStorage.getItem(KEY))}catch{}
-S=S||{habits:[],checks:{},tasks:[],blocks:[],entries:[],timer:null};
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}};
+S=norm(S||{habits:[],checks:{},tasks:[],blocks:[],entries:[],timer:null});
+if(S.timer&&S.timer.run===undefined)S.timer={mode:'up',label:S.timer.label,s:S.timer.s,acc:0,run:S.timer.s};
+const persist=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}};let st;const save=()=>{persist();clearTimeout(st);st=setTimeout(sync,2500)};
 const pad=n=>String(n).padStart(2,'0'),ymd=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`,today=()=>ymd(new Date());
 const shift=(s,n)=>{const d=new Date(s+'T12:00');d.setDate(d.getDate()+n);return ymd(d)};
 const hm=m=>`${pad(Math.floor(m/60))}:${pad(m%60)}`,tm=h=>{const[a,b]=h.split(':');return+a*60+ +b};
 const dur=s=>{const h=Math.floor(s/3600),m=Math.floor(s%3600/60);return h?`${h}h ${pad(m)}m`:`${m}m`};
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const dow=d=>new Date(d+'T12:00').toLocaleDateString(undefined,{weekday:'short'});
-let cur=today(),tab='dash',dp;
+let cur=today(),tab='dash',dp,flash='',tmode='up',SB={};try{SB=JSON.parse(localStorage.getItem('mattday.sb'))||{}}catch{}
+const CFG=window.MATT_CFG||{},SBK='mattday.sb';
 const act=d=>S.habits.filter(h=>h.created<=d);
-const hp=d=>{const a=act(d);if(!a.length)return null;const c=S.checks[d]||[];return a.filter(h=>c.includes(h.id)).length/a.length};
-const streak=h=>{let d=today(),n=0;if(!(S.checks[d]||[]).includes(h.id))d=shift(d,-1);while(d>=h.created&&(S.checks[d]||[]).includes(h.id)){n++;d=shift(d,-1)}return n};
-const secsOn=d=>S.entries.filter(e=>e.date===d).reduce((a,e)=>a+(e.e-e.s)/1000,0)+(S.timer&&d===today()?(Date.now()-S.timer.s)/1000:0);
+const done=(d,id)=>!!(S.checks[d+'|'+id]&&S.checks[d+'|'+id][0]),rm=id=>{S.del[id]=Date.now()};
+const hp=d=>{const a=act(d);if(!a.length)return null;return a.filter(h=>done(d,h.id)).length/a.length};
+const el=()=>{const t=S.timer;return t?t.acc+(t.run?Date.now()-t.run:0):0},sec=x=>(x.d!=null?x.d:x.e-x.s)/1000;
+const streak=h=>{let d=today(),n=0;if(!done(d,h.id))d=shift(d,-1);while(d>=h.created&&done(d,h.id)){n++;d=shift(d,-1)}return n};
+const secsOn=d=>S.entries.filter(e=>e.date===d).reduce((a,e)=>a+sec(e),0)+(S.timer&&d===today()?el()/1000:0);
 const nav=()=>`<div class="dn"><button data-a="prev" aria-label="Previous day">‹</button><button data-a="now">${cur===today()?'Today, ':''}${new Date(cur+'T12:00').toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'short'})}</button><button data-a="next" aria-label="Next day">›</button></div>`;
 const ring=(p,l,s)=>{const r=34,c=2*Math.PI*r;return`<div class="card ring"><svg viewBox="0 0 80 80"><circle cx="40" cy="40" r="${r}" class="bg"/><circle cx="40" cy="40" r="${r}" class="fg" stroke-dasharray="${c*p} ${c}" transform="rotate(-90 40 40)"/></svg><div><b>${Math.round(p*100)}%</b>${l}<em>${s}</em></div></div>`};
 
 function vDash(){
- const t=today(),a=act(t),c=S.checks[t]||[],hd=a.filter(h=>c.includes(h.id)).length,tk=S.tasks.filter(x=>x.date===t),td=tk.filter(x=>x.done).length;
+ const t=today(),a=act(t),hd=a.filter(h=>done(t,h.id)).length,tk=S.tasks.filter(x=>x.date===t),td=tk.filter(x=>x.done).length;
  const pl=S.blocks.filter(b=>b.date===t).reduce((s,b)=>s+b.e-b.s,0)*60,tr=secsOn(t),days=[...Array(7)].map((_,i)=>shift(t,i-6));
  const bars=days.map(d=>`<div class="col"><div class="pair"><i style="height:${(hp(d)||0)*100}%"></i><i class="t" style="height:${Math.min(secsOn(d)/28800,1)*100}%"></i></div><small>${dow(d).slice(0,2)}</small></div>`).join('');
  const heat=[...Array(84)].map((_,i)=>{const d=shift(t,i-83),p=hp(d);return`<i title="${d}" style="opacity:${p==null?.08:.15+p*.85}"></i>`}).join('');
- const wk={};S.entries.filter(e=>e.date>=days[0]).forEach(e=>wk[e.label]=(wk[e.label]||0)+(e.e-e.s)/1000);
+ const wk={};S.entries.filter(e=>e.date>=days[0]).forEach(e=>wk[e.label]=(wk[e.label]||0)+sec(e));
  const top=Object.entries(wk).sort((x,y)=>y[1]-x[1]).slice(0,5),mx=top[0]?top[0][1]:1;
  return`<div class="grid">${ring(a.length?hd/a.length:0,'Habits',`${hd} of ${a.length} done`)}${ring(tk.length?td/tk.length:0,'Tasks',`${td} of ${tk.length} done`)}${ring(pl?Math.min(tr/pl,1):0,'Time',`${dur(tr)} tracked, ${dur(pl)} planned`)}</div>
 <h3>Last 7 days <span class="a">■</span> habits <span class="w">■</span> time (8h = full)</h3><div class="card bars">${bars}</div>
 <h3>Last 12 weeks of habits</h3><div class="card"><div class="heat">${heat}</div></div>
 <h3>Streaks</h3><div class="card">${S.habits.map(h=>`<div class="it"><span>${esc(h.n)}</span><b class="a">🔥 ${streak(h)}</b></div>`).join('')||'<small>Add habits in the Today tab.</small>'}</div>
 <h3>Time this week</h3><div class="card">${top.map(([l,s])=>`<div class="tb"><u style="width:${s/mx*100}%"></u><span>${esc(l)}</span><b>${dur(s)}</b></div>`).join('')||'<small>Start the timer to see where your time goes.</small>'}</div>
-<div class="row foot"><button class="btn" data-a="export">Export data</button><label class="btn">Import data<input type="file" id="imp" accept=".json" hidden></label>${dp?'<button class="btn" data-a="install">Install app</button>':''}</div>`}
+${syncUI()}<div class="row foot"><button class="btn" data-a="export">Export data</button><label class="btn">Import data<input type="file" id="imp" accept=".json" hidden></label>${dp?'<button class="btn" data-a="install">Install app</button>':''}</div>`}
 
 function vToday(){
- const a=act(cur),c=S.checks[cur]||[],tk=S.tasks.filter(x=>x.date===cur);
- return nav()+`<h3>Habits</h3><div class="card">${a.map(h=>`<div class="it"><button class="ck ${c.includes(h.id)?'on':''}" data-a="hab" data-id="${h.id}" aria-label="Toggle ${esc(h.n)}">✓</button><span>${esc(h.n)}</span><small>🔥 ${streak(h)}</small><button class="x" data-a="delhab" data-id="${h.id}" aria-label="Delete habit">✕</button></div>`).join('')||'<small>No habits yet. Add your first one below.</small>'}
+ const a=act(cur),tk=S.tasks.filter(x=>x.date===cur);
+ return nav()+`<h3>Habits</h3><div class="card">${a.map(h=>`<div class="it"><button class="ck ${done(cur,h.id)?'on':''}" data-a="hab" data-id="${h.id}" aria-label="Toggle ${esc(h.n)}">✓</button><span>${esc(h.n)}</span><small>🔥 ${streak(h)}</small><button class="x" data-a="delhab" data-id="${h.id}" aria-label="Delete habit">✕</button></div>`).join('')||'<small>No habits yet. Add your first one below.</small>'}
 <form data-f="hab" class="row" style="margin-top:8px"><input name="n" placeholder="New habit" required><button class="btn">Add habit</button></form></div>
 <h3>Tasks for this day only</h3><div class="card">${tk.map(x=>`<div class="it"><button class="ck ${x.done?'on':''}" data-a="tdone" data-id="${x.id}" aria-label="Toggle task">✓</button><span class="${x.done?'d2':''}">${esc(x.text)}</span><button class="x" data-a="carry" data-id="${x.id}" title="Move to next day" aria-label="Move to next day">→</button><button class="x" data-a="deltask" data-id="${x.id}" aria-label="Delete task">✕</button></div>`).join('')||'<small>Nothing planned for this day.</small>'}
 <form data-f="task" class="row" style="margin-top:8px"><input name="n" placeholder="New task" required><button class="btn">Add task</button></form></div>`}
@@ -102,48 +109,92 @@ function vPlan(){
  const H=44,bl=S.blocks.filter(b=>b.date===cur).sort((a,b)=>a.s-b.s),en=S.entries.filter(x=>x.date===cur),n=new Date();
  const hrs=[...Array(24)].map((_,h)=>`<div class="hr" style="top:${h*H}px"><span>${pad(h)}:00</span></div>`).join('');
  const B=bl.map(b=>`<div class="blk" data-a="delblock" data-id="${b.id}" style="top:${b.s/60*H}px;height:${Math.max((b.e-b.s)/60*H,20)}px"><b>${esc(b.t)}</b> <small>${hm(b.s)}–${hm(b.e)}</small></div>`).join('');
- const E=en.map(x=>{const s=new Date(x.s);return`<div class="act" title="${esc(x.label)}" style="top:${(s.getHours()*60+s.getMinutes())/60*H}px;height:${Math.max((x.e-x.s)/3600000*H,3)}px"></div>`}).join('');
+ const E=en.map(x=>{const s=new Date(x.s);return`<div class="act" title="${esc(x.label)}" style="top:${(s.getHours()*60+s.getMinutes())/60*H}px;height:${Math.max(sec(x)/3600*H,3)}px"></div>`}).join('');
  const now=cur===today()?`<div class="now" style="top:${(n.getHours()*60+n.getMinutes())/60*H}px"></div>`:'';
  return nav()+`<form data-f="block" class="card row"><input type="time" name="s" value="09:00" required><input type="time" name="e" value="10:00" required><input name="n" placeholder="Block title" required><button class="btn">Add block</button></form>
 <small>Tap a block to delete it. The amber strip shows time you actually tracked.</small><div class="tl">${hrs}${B}${E}${now}</div>`}
 
 function vTimer(){
- const en=S.entries.filter(x=>x.date===cur).sort((a,b)=>b.s-a.s),tot={};en.forEach(x=>tot[x.label]=(tot[x.label]||0)+(x.e-x.s)/1000);
+ const en=S.entries.filter(x=>x.date===cur).sort((a,b)=>b.s-a.s),tot={};en.forEach(x=>tot[x.label]=(tot[x.label]||0)+sec(x));
  const labels=[...new Set([...S.entries.map(x=>x.label),...S.tasks.filter(t=>t.date===today()).map(t=>t.text)])];
- return nav()+(S.timer?`<div class="card run"><small>${esc(S.timer.label)}</small><div class="clock" id="clock">00:00:00</div><button class="btn stop" data-a="stop">Stop timer</button></div>`
- :`<form data-f="timer" class="card row"><input name="n" list="lb" placeholder="What are you working on?" required><datalist id="lb">${labels.map(l=>`<option value="${esc(l)}">`).join('')}</datalist><button class="btn">Start timer</button></form>`)
+ return nav()+(flash?`<div class="card run"><b class="a">${esc(flash)}</b></div>`:'')+(S.timer?(()=>{const t=S.timer;return`<div class="card run"><small>${t.mode==='down'?'Focus countdown':'Stopwatch'}: ${esc(t.label)}</small><div class="clock" id="clock">00:00:00</div>${t.mode==='down'?'<div class="pb"><i id="pbar"></i></div>':''}<div class="row" style="justify-content:center"><button class="btn" data-a="${t.run?'pause':'resume'}">${t.run?'Pause':'Resume'}</button><button class="btn stop" data-a="stop">Stop and save</button></div></div>`})()
+ :`<div class="dn seg"><button data-a="tmode" data-m="up" class="${tmode==='up'?'on':''}">Stopwatch</button><button data-a="tmode" data-m="down" class="${tmode==='down'?'on':''}">Countdown</button></div><form data-f="timer" class="card"><div class="row"><input name="n" list="lb" placeholder="What are you working on?" required><datalist id="lb">${labels.map(l=>`<option value="${esc(l)}">`).join('')}</datalist></div>${tmode==='down'?`<div class="row" style="margin-top:8px"><input type="number" name="m" value="25" min="1" max="600" required style="max-width:90px"><small>minutes</small>${[15,25,45,60].map(m=>`<button type="button" class="btn alt" data-a="preset" data-m="${m}">${m}</button>`).join('')}</div>`:''}<button class="btn" style="margin-top:8px">${tmode==='down'?'Start countdown':'Start stopwatch'}</button></form>`)
  +`<h3>Tracked on this day: ${dur(secsOn(cur))}</h3><div class="card">${Object.entries(tot).map(([l,s])=>`<div class="it"><span>${esc(l)}</span><b class="a">${dur(s)}</b></div>`).join('')||'<small>No time tracked yet.</small>'}</div>
-<h3>Sessions</h3><div class="card">${en.map(x=>{const s=new Date(x.s),e=new Date(x.e);return`<div class="it"><span>${esc(x.label)} <small>${pad(s.getHours())}:${pad(s.getMinutes())}–${pad(e.getHours())}:${pad(e.getMinutes())}</small></span><b>${dur((x.e-x.s)/1000)}</b><button class="x" data-a="delentry" data-id="${x.id}" aria-label="Delete session">✕</button></div>`}).join('')||'<small>Sessions appear here when you stop the timer.</small>'}</div>`}
+<h3>Sessions</h3><div class="card">${en.map(x=>{const s=new Date(x.s),e=new Date(x.e);return`<div class="it"><span>${esc(x.label)} <small>${pad(s.getHours())}:${pad(s.getMinutes())}–${pad(e.getHours())}:${pad(e.getMinutes())}</small></span><b>${dur(sec(x))}</b><button class="x" data-a="delentry" data-id="${x.id}" aria-label="Delete session">✕</button></div>`}).join('')||'<small>Sessions appear here when you stop the timer.</small>'}</div>`}
 
-function tick(){const t=S.timer?Math.floor((Date.now()-S.timer.s)/1000):0,f=`${pad(Math.floor(t/3600))}:${pad(Math.floor(t%3600/60))}:${pad(t%60)}`,c=$('#clock');if(c)c.textContent=f;$('#chip').textContent=S.timer?`● ${S.timer.label} ${f}`:''}
-const net=()=>$('#net').textContent=navigator.onLine?'online':'offline mode';
+const fmt=s=>`${pad(Math.floor(s/3600))}:${pad(Math.floor(s%3600/60))}:${pad(s%60)}`;let AC;
+function beep(){try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();AC.resume();[0,.35,.7].forEach(d=>{const o=AC.createOscillator(),g=AC.createGain(),t=AC.currentTime+d;o.frequency.value=880;o.connect(g);g.connect(AC.destination);g.gain.setValueAtTime(.2,t);o.start(t);o.stop(t+.2)})}catch{}try{navigator.vibrate&&navigator.vibrate([300,100,300])}catch{}}
+function finish(){const t=S.timer;S.entries.push({id:uid(),date:ymd(new Date(t.s)),label:t.label,s:t.s,e:Date.now(),d:t.goal,u:Date.now()});flash=`Focus session complete: ${dur(t.goal/1000)} on ${t.label}`;S.timer=null;save();beep();render()}
+function tick(){const t=S.timer;let f='';
+ if(t){const e=el();if(t.mode==='down'){if(e>=t.goal)return finish();f=fmt(Math.ceil((t.goal-e)/1000));const p=$('#pbar');if(p)p.style.width=e/t.goal*100+'%'}else f=fmt(Math.floor(e/1000))}
+ const c=$('#clock');if(c)c.textContent=f;$('#chip').textContent=t?`${t.run?'●':'❚❚'} ${t.label} ${f}`:''}
+const net=()=>$('#net').textContent=(navigator.onLine?'online':'offline mode')+(SB.access&&syncMsg?' · '+syncMsg:'');
 function render(){document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.t===tab));$('#view').innerHTML={dash:vDash,today:vToday,plan:vPlan,timer:vTimer}[tab]();tick();net()}
 
 const ACT={
  tab:b=>{tab=b.dataset.t},prev:()=>{cur=shift(cur,-1)},next:()=>{cur=shift(cur,1)},now:()=>{cur=today()},
- hab:b=>{const c=S.checks[cur]=S.checks[cur]||[],i=c.indexOf(b.dataset.id);i<0?c.push(b.dataset.id):c.splice(i,1)},
- delhab:b=>{if(confirm('Delete this habit and its history?')){S.habits=S.habits.filter(h=>h.id!==b.dataset.id)}},
- tdone:b=>{const t=S.tasks.find(x=>x.id===b.dataset.id);t.done=!t.done},
- deltask:b=>{S.tasks=S.tasks.filter(x=>x.id!==b.dataset.id)},
- carry:b=>{S.tasks.find(x=>x.id===b.dataset.id).date=shift(cur,1)},
- delblock:b=>{if(confirm('Delete this block?'))S.blocks=S.blocks.filter(x=>x.id!==b.dataset.id)},
- delentry:b=>{S.entries=S.entries.filter(x=>x.id!==b.dataset.id)},
- stop:()=>{const t=S.timer;S.entries.push({id:uid(),date:ymd(new Date(t.s)),label:t.label,s:t.s,e:Date.now()});S.timer=null},
+ hab:b=>{S.checks[cur+'|'+b.dataset.id]=[!done(cur,b.dataset.id),Date.now()]},
+ delhab:b=>{if(confirm('Delete this habit and its history?')){rm(b.dataset.id);S.habits=S.habits.filter(h=>h.id!==b.dataset.id)}},
+ tdone:b=>{const t=S.tasks.find(x=>x.id===b.dataset.id);t.done=!t.done;t.u=Date.now()},
+ deltask:b=>{rm(b.dataset.id);S.tasks=S.tasks.filter(x=>x.id!==b.dataset.id)},
+ carry:b=>{const t=S.tasks.find(x=>x.id===b.dataset.id);t.date=shift(cur,1);t.u=Date.now()},
+ delblock:b=>{if(confirm('Delete this block?')){rm(b.dataset.id);S.blocks=S.blocks.filter(x=>x.id!==b.dataset.id)}},
+ delentry:b=>{rm(b.dataset.id);S.entries=S.entries.filter(x=>x.id!==b.dataset.id)},
+ stop:()=>{const t=S.timer,d=el();if(d>=1000)S.entries.push({id:uid(),date:ymd(new Date(t.s)),label:t.label,s:t.s,e:Date.now(),d,u:Date.now()});S.timer=null},
+ pause:()=>{const t=S.timer;t.acc+=Date.now()-t.run;t.run=null},resume:()=>{S.timer.run=Date.now()},tmode:b=>{tmode=b.dataset.m},
  export:()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'}));a.download=`mattday-${today()}.json`;a.click()},
- install:()=>{dp&&dp.prompt()}
+ install:()=>{dp&&dp.prompt()},syncnow:()=>{sync(true)},signout:()=>{SB={};localStorage.removeItem(SBK);syncMsg=''}
 };
-document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b||!ACT[b.dataset.a])return;ACT[b.dataset.a](b);save();render()});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b&&b.dataset.a==='preset'){$('[name=m]').value=b.dataset.m;return}if(!b||!ACT[b.dataset.a])return;ACT[b.dataset.a](b);save();render()});
 document.addEventListener('submit',e=>{e.preventDefault();const f=e.target,d=new FormData(f),k=f.dataset.f,n=(d.get('n')||'').trim();
- if(k==='hab')S.habits.push({id:uid(),n,created:today()});
- if(k==='task')S.tasks.push({id:uid(),date:cur,text:n,done:false});
- if(k==='block'){const s=tm(d.get('s')),en=tm(d.get('e'));if(en<=s)return alert('The end time must be after the start time.');S.blocks.push({id:uid(),date:cur,s,e:en,t:n})}
- if(k==='timer')S.timer={label:n,s:Date.now()};
+ if(k==='hab')S.habits.push({id:uid(),n,created:today(),u:Date.now()});
+ if(k==='task')S.tasks.push({id:uid(),date:cur,text:n,done:false,u:Date.now()});
+ if(k==='block'){const s=tm(d.get('s')),en=tm(d.get('e'));if(en<=s)return alert('The end time must be after the start time.');S.blocks.push({id:uid(),date:cur,s,e:en,t:n,u:Date.now()})}
+ if(k==='timer'){const t=Date.now(),m=Math.min(Math.max(+d.get('m')||25,1),600);flash='';try{AC=AC||new(window.AudioContext||window.webkitAudioContext)()}catch{}
+  S.timer=tmode==='down'?{mode:'down',label:n,s:t,acc:0,run:t,goal:m*60000}:{mode:'up',label:n,s:t,acc:0,run:t}}
+ if(k==='auth'){authGo(d.get('email'),d.get('pw'),e.submitter&&e.submitter.value);return}
  save();render()});
 document.addEventListener('change',e=>{if(e.target.id!=='imp')return;const f=e.target.files[0];if(!f)return;
- f.text().then(t=>{const j=JSON.parse(t);if(!j.habits||!j.entries)throw 0;S=j;save();render()}).catch(()=>alert('This file is not a valid MattDay export.'))});
+ f.text().then(t=>{const j=JSON.parse(t);if(!j.habits||!j.entries)throw 0;S=norm(j);save();render()}).catch(()=>alert('This file is not a valid MattDay export.'))});
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();dp=e;render()});
 addEventListener('online',net);addEventListener('offline',net);
 setInterval(tick,1000);
 if('serviceWorker'in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
-tab='dash';render();
+function norm(s){s.del=s.del||{};['habits','tasks','blocks','entries'].forEach(k=>s[k]=s[k]||[]);s.checks=s.checks||{};
+ for(const k of Object.keys(s.checks))if(!k.includes('|')){const v=s.checks[k];delete s.checks[k];if(Array.isArray(v))v.forEach(id=>s.checks[k+'|'+id]=[true,0])}
+ return s}
+function merge(a,b){const del={};[b.del,a.del].forEach(o=>{for(const k in o)del[k]=Math.max(del[k]||0,o[k])});
+ const col=k=>{const m=new Map();[...a[k],...b[k]].forEach(x=>{const o=m.get(x.id);if(!o||(x.u||0)>(o.u||0))m.set(x.id,x)});return[...m.values()].filter(x=>!(del[x.id]>(x.u||0)))};
+ const checks={...b.checks};for(const k in a.checks)if(!checks[k]||a.checks[k][1]>=checks[k][1])checks[k]=a.checks[k];
+ return{habits:col('habits'),tasks:col('tasks'),blocks:col('blocks'),entries:col('entries'),checks,del,timer:a.timer}}
+const sbOn=()=>CFG.url&&CFG.key,sbH=t=>({apikey:CFG.key,'Content-Type':'application/json',...(t?{Authorization:'Bearer '+t}:{})});
+async function sbAuth(path,body){const r=await fetch(`${CFG.url}/auth/v1/${path}`,{method:'POST',headers:sbH(),body:JSON.stringify(body)});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.msg||j.error_description||j.message||'error '+r.status);return j}
+function sess(j){SB={access:j.access_token,refresh:j.refresh_token,exp:Date.now()+(j.expires_in||3600)*1000,uid:j.user.id,email:j.user.email};localStorage.setItem(SBK,JSON.stringify(SB))}
+async function tok(){if(Date.now()>SB.exp-60000){try{sess(await sbAuth('token?grant_type=refresh_token',{refresh_token:SB.refresh}))}catch(e){e.auth=1;throw e}}return SB.access}
+async function authGo(email,pw,go){syncMsg='working…';net();try{
+ if(go==='up'){const j=await sbAuth('signup',{email,password:pw});if(j.access_token)sess(j);else{syncMsg='check your email to confirm the account, then sign in';render();return}}
+ else sess(await sbAuth('token?grant_type=password',{email,password:pw}));
+ syncMsg='';render();sync(true)}catch(e){syncMsg=e.message;render()}}
+const syncUI=()=>!sbOn()?`<h3>Sync</h3><div class="card"><small>Cloud sync is off. Add your Supabase URL and key to config.js (see the README).</small></div>`
+:SB.access?`<h3>Sync</h3><div class="card row"><span class="m" style="flex:1">${esc(SB.email||'')}<br>${esc(syncMsg||'waiting for first sync')}</span><button class="btn" data-a="syncnow">Sync now</button><button class="btn alt" data-a="signout">Sign out</button></div>`
+:`<h3>Sync between devices</h3><div class="card"><small>Use the same email and password on every device.</small><form data-f="auth" class="row" style="margin-top:8px"><input type="email" name="email" placeholder="Email" autocomplete="email" required><input type="password" name="pw" placeholder="Password (6+ characters)" autocomplete="current-password" minlength="6" required><button class="btn" value="in">Sign in</button><button class="btn alt" value="up">Create account</button></form><small>${esc(syncMsg)}</small></div>`;
+let busy=0,syncMsg='';
+async function sync(manual){
+ if(!sbOn()||!SB.access||!navigator.onLine||busy)return;busy=1;const before=JSON.stringify(S);syncMsg='syncing…';net();
+ try{
+  const t=await tok(),u=`${CFG.url}/rest/v1/mattday_data`;
+  let r=await fetch(`${u}?select=data&user_id=eq.${SB.uid}`,{headers:sbH(t)});
+  if(r.status===401)throw Object.assign(new Error('session expired'),{auth:1});if(!r.ok)throw new Error('read '+r.status);
+  const rows=await r.json();if(rows[0]&&rows[0].data&&rows[0].data.habits)S=merge(S,norm(rows[0].data));
+  r=await fetch(`${u}?on_conflict=user_id`,{method:'POST',headers:{...sbH(t),Prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify({user_id:SB.uid,data:{...S,timer:null},updated_at:new Date().toISOString()})});
+  if(!r.ok)throw new Error('write '+r.status);
+  persist();const d=new Date();syncMsg=`synced ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+ }catch(e){if(e.auth){SB={};localStorage.removeItem(SBK)}syncMsg=e.auth?'signed out, please sign in again':'sync failed, will retry'}
+ busy=0;net();
+ const typing=document.activeElement&&document.activeElement.tagName==='INPUT';
+ if(!typing&&(manual||tab==='dash'||JSON.stringify(S)!==before))render();
+}
+addEventListener('online',()=>sync());document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()});
+setInterval(()=>{if(!document.hidden)sync()},45000);
+tab='dash';render();sync();
 </script></body></html>
